@@ -1,0 +1,77 @@
+package com.example.fution.ui.theme
+
+import android.app.Activity
+import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+
+val LocalFutionColors = staticCompositionLocalOf<FutionColors> {
+    error("No FutionColors provided")
+}
+
+@Composable
+fun FutionTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit
+) {
+    val futionColors = if (darkTheme) DarkFutionColors else LightFutionColors
+    
+    // We can still pass some colors to Material Theme for fallback standard components
+    val colorScheme = if (darkTheme) {
+        darkColorScheme(
+            background = futionColors.appBg,
+            surface = futionColors.panelBg,
+            primary = futionColors.ctaBg,
+            onPrimary = futionColors.ctaText,
+            onBackground = futionColors.appText,
+            onSurface = futionColors.appText
+        )
+    } else {
+        lightColorScheme(
+            background = futionColors.appBg,
+            surface = futionColors.panelBg,
+            primary = futionColors.ctaBg,
+            onPrimary = futionColors.ctaText,
+            onBackground = futionColors.appText,
+            onSurface = futionColors.appText
+        )
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as Activity).window
+            window.statusBarColor = futionColors.appBg.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+        }
+    }
+
+    CompositionLocalProvider(LocalFutionColors provides futionColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
+}
+
+object FutionTheme {
+    val colors: FutionColors
+        @Composable
+        get() = LocalFutionColors.current
+    val typography: androidx.compose.material3.Typography
+        @Composable
+        get() = MaterialTheme.typography
+}
