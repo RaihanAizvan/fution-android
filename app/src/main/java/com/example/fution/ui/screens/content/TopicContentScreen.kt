@@ -1,26 +1,73 @@
 package com.example.fution.ui.screens.content
 
-import android.webkit.WebSettings
+import android.text.Html
 import android.webkit.WebView
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fution.ui.theme.FutionColors
 import com.example.fution.ui.theme.FutionTheme
+
+private data class TopicContentSection(
+    val id: String,
+    val title: String,
+    val level: Int
+)
+
+private data class ContentScrollRequest(
+    val sectionId: String,
+    val createdAt: Long = System.nanoTime()
+)
 
 @Composable
 fun TopicContentScreen(
@@ -35,67 +82,398 @@ fun TopicContentScreen(
         viewModel.loadContent(topicSlug)
     }
 
+    var sidebarOpen by rememberSaveable { mutableStateOf(false) }
+    var selectedSectionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var scrollRequest by remember { mutableStateOf<ContentScrollRequest?>(null) }
+
+    val title = if (uiState is TopicContentUiState.Success) {
+        (uiState as TopicContentUiState.Success).content.topic.title
+    } else {
+        "Loading"
+    }
+
+    val sections = remember(uiState) {
+        val state = uiState as? TopicContentUiState.Success
+        state?.content?.html?.let(::extractContentSections).orEmpty()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(futionColors.appBg)
-            .padding(top = 16.dp, bottom = 16.dp)
+            .padding(top = 10.dp, bottom = 10.dp)
     ) {
-        // App Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onNavigateBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Back",
-                    tint = futionColors.appText
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            val title = if (uiState is TopicContentUiState.Success) {
-                (uiState as TopicContentUiState.Success).content.topic.title
-            } else "Loading..."
-            
-            Text(
-                text = title,
-                color = futionColors.appText,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
+        TopicContentTopBar(
+            title = title,
+            hasSections = sections.isNotEmpty(),
+            sidebarOpen = sidebarOpen,
+            onToggleSidebar = { sidebarOpen = !sidebarOpen },
+            onNavigateBack = onNavigateBack
+        )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         when (val state = uiState) {
             is TopicContentUiState.Loading -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
                     CircularProgressIndicator(color = futionColors.ctaBg)
                 }
             }
+
             is TopicContentUiState.Error -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = "Error: ${state.message}",
-                        color = futionColors.appText,
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
+                TopicContentStateCard(
+                    title = "Unable to open this lesson",
+                    message = state.message
+                )
             }
+
             is TopicContentUiState.Success -> {
-                WebViewContent(htmlContent = state.content.html, colors = futionColors)
+                TopicContentReader(
+                    htmlContent = state.content.html,
+                    colors = futionColors,
+                    sections = sections,
+                    sidebarOpen = sidebarOpen,
+                    selectedSectionId = selectedSectionId,
+                    scrollRequest = scrollRequest,
+                    onSidebarOpenChange = { sidebarOpen = it },
+                    onSectionSelected = { section ->
+                        selectedSectionId = section.id
+                        scrollRequest = ContentScrollRequest(section.id)
+                    }
+                )
             }
         }
     }
 }
 
 @Composable
-fun WebViewContent(htmlContent: String, colors: FutionColors) {
-    // Convert compose colors to hex strings for CSS
+private fun TopicContentTopBar(
+    title: String,
+    hasSections: Boolean,
+    sidebarOpen: Boolean,
+    onToggleSidebar: () -> Unit,
+    onNavigateBack: () -> Unit
+) {
+    val colors = FutionTheme.colors
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onNavigateBack) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = colors.appText
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 4.dp)
+        ) {
+            Text(
+                text = "lesson",
+                color = colors.appMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
+
+            Text(
+                text = title,
+                color = colors.appText,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (sidebarOpen) colors.sidebarActive else colors.panelBg)
+                .border(1.dp, colors.appBorder, RoundedCornerShape(14.dp))
+                .clickable(enabled = hasSections) { onToggleSidebar() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (sidebarOpen) Icons.Default.Close else Icons.Default.Menu,
+                contentDescription = if (sidebarOpen) "Close sections" else "Open sections",
+                tint = if (hasSections) colors.appText else colors.appMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopicContentReader(
+    htmlContent: String,
+    colors: FutionColors,
+    sections: List<TopicContentSection>,
+    sidebarOpen: Boolean,
+    selectedSectionId: String?,
+    scrollRequest: ContentScrollRequest?,
+    onSidebarOpenChange: (Boolean) -> Unit,
+    onSectionSelected: (TopicContentSection) -> Unit
+) {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp)
+    ) {
+        val wideLayout = maxWidth >= 760.dp
+
+        LaunchedEffect(wideLayout, sections.isNotEmpty()) {
+            if (wideLayout && sections.isNotEmpty()) {
+                onSidebarOpenChange(true)
+            }
+        }
+
+        BackHandler(enabled = sidebarOpen && !wideLayout) {
+            onSidebarOpenChange(false)
+        }
+
+        if (wideLayout) {
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AnimatedVisibility(
+                    visible = sidebarOpen && sections.isNotEmpty(),
+                    enter = slideInHorizontally(initialOffsetX = { -it }),
+                    exit = slideOutHorizontally(targetOffsetX = { -it })
+                ) {
+                    TopicContentSidebar(
+                        sections = sections,
+                        selectedSectionId = selectedSectionId,
+                        onSectionSelected = onSectionSelected,
+                        onClose = { onSidebarOpenChange(false) },
+                        modifier = Modifier
+                            .width(244.dp)
+                            .fillMaxHeight()
+                    )
+                }
+
+                ReaderSurface(
+                    htmlContent = htmlContent,
+                    colors = colors,
+                    scrollRequest = scrollRequest,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                ReaderSurface(
+                    htmlContent = htmlContent,
+                    colors = colors,
+                    scrollRequest = scrollRequest,
+                    modifier = Modifier.fillMaxSize()
+                )
+
+                if (sidebarOpen && sections.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.34f))
+                            .clickable { onSidebarOpenChange(false) }
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = sidebarOpen && sections.isNotEmpty(),
+                    enter = slideInHorizontally(initialOffsetX = { -it }),
+                    exit = slideOutHorizontally(targetOffsetX = { -it })
+                ) {
+                    TopicContentSidebar(
+                        sections = sections,
+                        selectedSectionId = selectedSectionId,
+                        onSectionSelected = {
+                            onSectionSelected(it)
+                            onSidebarOpenChange(false)
+                        },
+                        onClose = { onSidebarOpenChange(false) },
+                        modifier = Modifier
+                            .width(292.dp)
+                            .fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderSurface(
+    htmlContent: String,
+    colors: FutionColors,
+    scrollRequest: ContentScrollRequest?,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.appBg)
+            .border(1.dp, colors.appBorder, RoundedCornerShape(22.dp))
+    ) {
+        WebViewContent(
+            htmlContent = htmlContent,
+            colors = colors,
+            scrollRequest = scrollRequest
+        )
+    }
+}
+
+@Composable
+private fun TopicContentSidebar(
+    sections: List<TopicContentSection>,
+    selectedSectionId: String?,
+    onSectionSelected: (TopicContentSection) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = FutionTheme.colors
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.sidebarBg)
+            .border(1.dp, colors.sidebarBorder, RoundedCornerShape(22.dp))
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Sections",
+                    color = colors.appText,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Text(
+                    text = "${sections.size} anchors",
+                    color = colors.appMuted,
+                    fontSize = 12.sp
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(colors.appBg)
+                    .clickable { onClose() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Close sections",
+                    tint = colors.appText,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(sections, key = { it.id }) { section ->
+                val selected = selectedSectionId == section.id
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) colors.sidebarActive else Color.Transparent)
+                        .clickable { onSectionSelected(section) }
+                        .padding(
+                            start = if (section.level > 2) 22.dp else 12.dp,
+                            end = 12.dp,
+                            top = 11.dp,
+                            bottom = 11.dp
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 8.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) colors.ctaBg else colors.appMuted)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Text(
+                        text = section.title,
+                        color = if (selected) colors.appText else colors.appMuted,
+                        fontSize = if (section.level == 1) 14.sp else 13.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicContentStateCard(
+    title: String,
+    message: String
+) {
+    val colors = FutionTheme.colors
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 220.dp)
+            .padding(horizontal = 14.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.panelBg)
+            .border(1.dp, colors.appBorder, RoundedCornerShape(22.dp))
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = title,
+                color = colors.appText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = message,
+                color = colors.appMuted,
+                fontSize = 14.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun WebViewContent(
+    htmlContent: String,
+    colors: FutionColors,
+    scrollRequest: ContentScrollRequest? = null
+) {
     fun colorToHex(color: androidx.compose.ui.graphics.Color): String {
         return String.format("#%06X", 0xFFFFFF and color.toArgb())
     }
@@ -107,92 +485,131 @@ fun WebViewContent(htmlContent: String, colors: FutionColors) {
     val appBorder = colorToHex(colors.appBorder)
     val accent = colorToHex(colors.ctaBg)
 
-    val htmlWrapper = """
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-            <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-            <style>
-                :root {
-                    --app-bg: $appBg;
-                    --app-text: $appText;
-                    --app-muted: $appMuted;
-                    --panel-bg: $panelBg;
-                    --app-border: $appBorder;
-                    --accent: $accent;
-                }
-                body {
-                    background-color: var(--app-bg);
-                    color: var(--app-text);
-                    font-family: 'Inter', sans-serif;
-                    margin: 0;
-                    padding: 16px;
-                    line-height: 1.6;
-                    -webkit-font-smoothing: antialiased;
-                }
-                h1, h2, h3, h4, h5, h6 {
-                    color: var(--app-text);
-                    font-weight: 600;
-                    margin-top: 1.5em;
-                    margin-bottom: 0.5em;
-                }
-                a {
-                    color: var(--accent);
-                    text-decoration: none;
-                }
-                p, ul, ol {
-                    color: var(--app-muted);
-                }
-                code {
-                    font-family: 'JetBrains Mono', monospace;
-                    background-color: var(--panel-bg);
-                    padding: 2px 4px;
-                    border-radius: 4px;
-                    font-size: 0.9em;
-                }
-                pre {
-                    background-color: var(--panel-bg);
-                    padding: 16px;
-                    border-radius: 8px;
-                    overflow-x: auto;
-                    border: 1px solid var(--app-border);
-                }
-                pre code {
-                    background-color: transparent;
-                    padding: 0;
-                }
-                blockquote {
-                    border-left: 4px solid var(--app-border);
-                    margin-left: 0;
-                    padding-left: 16px;
-                    color: var(--app-text);
-                }
-                table {
-                    width: 100%;
-                    border-collapse: collapse;
-                    margin-bottom: 1em;
-                }
-                th, td {
-                    border: 1px solid var(--app-border);
-                    padding: 8px;
-                    text-align: left;
-                }
-                th {
-                    background-color: var(--panel-bg);
-                }
-                img {
-                    max-width: 100%;
-                    height: auto;
-                    border-radius: 8px;
-                }
-            </style>
-        </head>
-        <body>
-            $htmlContent
-        </body>
-        </html>
-    """.trimIndent()
+    val htmlWrapper = remember(htmlContent, colors) {
+        """
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+                <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+                <style>
+                    :root {
+                        --app-bg: $appBg;
+                        --app-text: $appText;
+                        --app-muted: $appMuted;
+                        --panel-bg: $panelBg;
+                        --app-border: $appBorder;
+                        --accent: $accent;
+                    }
+                    html {
+                        background-color: var(--app-bg);
+                        scroll-behavior: smooth;
+                    }
+                    body {
+                        background-color: var(--app-bg);
+                        color: var(--app-text);
+                        font-family: 'Inter', sans-serif;
+                        margin: 0;
+                        padding: 20px 20px 44px;
+                        line-height: 1.65;
+                        -webkit-font-smoothing: antialiased;
+                    }
+                    h1, h2, h3, h4, h5, h6 {
+                        color: var(--app-text);
+                        font-weight: 750;
+                        line-height: 1.2;
+                        margin-top: 1.5em;
+                        margin-bottom: 0.55em;
+                        scroll-margin-top: 18px;
+                    }
+                    h1:first-child, h2:first-child, h3:first-child {
+                        margin-top: 0;
+                    }
+                    a {
+                        color: var(--accent);
+                        text-decoration: none;
+                    }
+                    p, ul, ol {
+                        color: var(--app-muted);
+                        font-size: 16px;
+                    }
+                    li {
+                        margin: 0.35em 0;
+                    }
+                    code {
+                        font-family: 'JetBrains Mono', monospace;
+                        background-color: var(--panel-bg);
+                        padding: 2px 6px;
+                        border-radius: 6px;
+                        font-size: 0.9em;
+                    }
+                    pre {
+                        background-color: var(--panel-bg);
+                        padding: 16px;
+                        border-radius: 14px;
+                        overflow-x: auto;
+                        border: 1px solid var(--app-border);
+                    }
+                    pre code {
+                        background-color: transparent;
+                        padding: 0;
+                    }
+                    blockquote {
+                        border-left: 4px solid var(--accent);
+                        margin-left: 0;
+                        padding: 10px 14px;
+                        background: var(--panel-bg);
+                        border-radius: 12px;
+                        color: var(--app-text);
+                    }
+                    table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        margin-bottom: 1em;
+                        overflow: hidden;
+                        border-radius: 12px;
+                    }
+                    th, td {
+                        border: 1px solid var(--app-border);
+                        padding: 10px;
+                        text-align: left;
+                    }
+                    th {
+                        background-color: var(--panel-bg);
+                    }
+                    img {
+                        max-width: 100%;
+                        height: auto;
+                        border-radius: 12px;
+                    }
+                </style>
+            </head>
+            <body>
+                <main id="top">
+                    $htmlContent
+                </main>
+                <script>
+                    function futionPrepareSections() {
+                        document.querySelectorAll('h1, h2, h3').forEach(function(el, index) {
+                            if (!el.id) {
+                                el.id = 'section-' + index;
+                            }
+                        });
+                    }
+                    window.futionScrollToSection = function(id) {
+                        futionPrepareSections();
+                        var el = document.getElementById(id);
+                        if (el) {
+                            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    };
+                    document.addEventListener('DOMContentLoaded', futionPrepareSections);
+                    window.addEventListener('load', futionPrepareSections);
+                </script>
+            </body>
+            </html>
+        """.trimIndent()
+    }
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -205,11 +622,53 @@ fun WebViewContent(htmlContent: String, colors: FutionColors) {
                     useWideViewPort = false
                 }
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                tag = htmlWrapper
                 loadDataWithBaseURL(null, htmlWrapper, "text/html", "UTF-8", null)
             }
         },
         update = { webView ->
-            webView.loadDataWithBaseURL(null, htmlWrapper, "text/html", "UTF-8", null)
+            if (webView.tag != htmlWrapper) {
+                webView.tag = htmlWrapper
+                webView.loadDataWithBaseURL(null, htmlWrapper, "text/html", "UTF-8", null)
+            }
+
+            scrollRequest?.let {
+                webView.evaluateJavascript(
+                    "window.futionScrollToSection('${it.sectionId}')",
+                    null
+                )
+            }
         }
     )
+}
+
+private fun extractContentSections(html: String): List<TopicContentSection> {
+    val headingRegex = Regex(
+        pattern = "<h([1-3])\\b[^>]*>(.*?)</h\\1>",
+        options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+    )
+    val tagRegex = Regex("<[^>]+>")
+    val spaceRegex = Regex("\\s+")
+
+    return headingRegex.findAll(html)
+        .mapIndexedNotNull { index, match ->
+            val level = match.groupValues[1].toIntOrNull() ?: return@mapIndexedNotNull null
+            val rawTitle = match.groupValues[2].replace(tagRegex, " ")
+            val title = Html.fromHtml(rawTitle, Html.FROM_HTML_MODE_LEGACY)
+                .toString()
+                .replace(spaceRegex, " ")
+                .trim()
+
+            if (title.isBlank()) {
+                null
+            } else {
+                TopicContentSection(
+                    id = "section-$index",
+                    title = title,
+                    level = level
+                )
+            }
+        }
+        .take(24)
+        .toList()
 }
