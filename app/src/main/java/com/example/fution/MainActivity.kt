@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import com.example.fution.ui.theme.AppTheme
 import com.example.fution.ui.theme.LocalThemeController
 
@@ -57,47 +60,76 @@ class MainActivity : ComponentActivity() {
                     }
 
                     if (showSettingsDialog) {
-                        AlertDialog(
-                            onDismissRequest = { showSettingsDialog = false },
-                            title = { Text(text = "Choose Theme", color = FutionTheme.colors.appText) },
-                            text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    AppTheme.values().forEach { theme ->
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable { 
-                                                    themeController.value = theme
-                                                    showSettingsDialog = false
-                                                }
-                                                .padding(8.dp)
-                                        ) {
-                                            RadioButton(
-                                                selected = themeController.value == theme,
-                                                onClick = {
-                                                    themeController.value = theme
-                                                    showSettingsDialog = false
-                                                }
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Text(text = theme.name, color = FutionTheme.colors.appText)
-                                        }
-                                    }
-                                }
+                        ThemeSelectorDialog(
+                            currentTheme = themeController.value,
+                            onThemeSelected = { 
+                                themeController.value = it
+                                showSettingsDialog = false
                             },
-                            confirmButton = {
-                                TextButton(onClick = { showSettingsDialog = false }) {
-                                    Text("Close", color = FutionTheme.colors.ctaBg)
-                                }
-                            },
-                            containerColor = FutionTheme.colors.panelBg,
-                            textContentColor = FutionTheme.colors.appText,
-                            titleContentColor = FutionTheme.colors.appText
+                            onDismiss = { showSettingsDialog = false }
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+fun ThemeSelectorDialog(
+    currentTheme: AppTheme,
+    onThemeSelected: (AppTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose Theme", color = FutionTheme.colors.appText, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AppTheme.values().forEach { theme ->
+                    val (bgColor, textColor, accentColor) = when(theme) {
+                        AppTheme.DARK -> Triple(androidx.compose.ui.graphics.Color(0xFF1E1E1E), androidx.compose.ui.graphics.Color(0xFFF2F2F2), androidx.compose.ui.graphics.Color(0xFF424AC1))
+                        AppTheme.LIGHT -> Triple(androidx.compose.ui.graphics.Color(0xFFF5F6F8), androidx.compose.ui.graphics.Color(0xFF0F172A), androidx.compose.ui.graphics.Color(0xFF2563EB))
+                        AppTheme.BLUE -> Triple(androidx.compose.ui.graphics.Color(0xFF0B1220), androidx.compose.ui.graphics.Color(0xFFE2E8F0), androidx.compose.ui.graphics.Color(0xFF38BDF8))
+                        AppTheme.PURPLE -> Triple(androidx.compose.ui.graphics.Color(0xFF0F0A1A), androidx.compose.ui.graphics.Color(0xFFE9D5FF), androidx.compose.ui.graphics.Color(0xFFA855F7))
+                        AppTheme.GREEN -> Triple(androidx.compose.ui.graphics.Color(0xFF0A1A0F), androidx.compose.ui.graphics.Color(0xFFD1FAE5), androidx.compose.ui.graphics.Color(0xFF22C55E))
+                    }
+                    
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                            .background(bgColor)
+                            .border(
+                                width = if (currentTheme == theme) 2.dp else 1.dp,
+                                color = if (currentTheme == theme) accentColor else androidx.compose.ui.graphics.Color.Transparent,
+                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
+                            )
+                            .clickable { onThemeSelected(theme) }
+                            .padding(16.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                .background(accentColor)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = theme.name,
+                            color = textColor,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close", color = FutionTheme.colors.ctaBg)
+            }
+        },
+        containerColor = FutionTheme.colors.panelBg,
+    )
 }
