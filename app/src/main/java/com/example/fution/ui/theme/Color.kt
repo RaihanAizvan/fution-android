@@ -19,15 +19,22 @@ data class FutionColors(
     val isLight: Boolean
 )
 
-val DarkFutionColors = FutionColors(
+val futionDarkColors = FutionColors(
     appBg = Color(0xFF111111),
+    appBgGlow = Color(0x08FFFFFF),
     appText = Color(0xFFF2F2F2),
-    appMuted = Color(0xB3F2F2F2), // 0.7 alpha roughly
+    appMuted = Color(0xB3F2F2F2),
     panelBg = Color(0xFF1E1E1E),
+    panelBorder = Color(0x00000000),
+    sidebarBg = Color(0xFF1E1E1E),
+    sidebarBorder = Color(0x00000000),
     sidebarActive = Color(0xFF333333),
-    appBorder = Color(0x14FFFFFF), // 0.08 alpha roughly
-    heroGlow = Color(0x266366F1), // 0.15 alpha roughly
-    heroGlowSecondary = Color(0x1AA855F7), // 0.1 alpha roughly
+    appBorder = Color(0x14FFFFFF),
+    appSurface = Color(0xFF1E1E1E),
+    codeBg = Color(0xFF212121),
+    accent = Color(0x14FFFFFF),
+    heroGlow = Color(0x266366F1),
+    heroGlowSecondary = Color(0x1AA855F7),
     accentGradientStart = Color(0xFF424AC1),
     accentGradientMiddle = Color(0xFF7779BE),
     accentGradientEnd = Color(0xFF3723D0),
@@ -36,15 +43,22 @@ val DarkFutionColors = FutionColors(
     isLight = false
 )
 
-val LightFutionColors = FutionColors(
+val futionLightColors = FutionColors(
     appBg = Color(0xFFF5F6F8),
+    appBgGlow = Color(0x0D0F172A),
     appText = Color(0xFF0F172A),
-    appMuted = Color(0xA60F172A), // 0.65 alpha roughly
-    panelBg = Color(0xD9FFFFFF), // 0.85 alpha roughly
-    sidebarActive = Color(0x0F0F172A), // 0.06 alpha roughly
-    appBorder = Color(0x1A0F172A), // 0.1 alpha roughly
-    heroGlow = Color(0x143B82F6), // 0.08 alpha roughly
-    heroGlowSecondary = Color(0x0D9333EA), // 0.05 alpha roughly
+    appMuted = Color(0xA60F172A),
+    panelBg = Color(0xD9FFFFFF),
+    panelBorder = Color(0x140F172A),
+    sidebarBg = Color(0xB3FFFFFF),
+    sidebarBorder = Color(0x140F172A),
+    sidebarActive = Color(0x0F0F172A),
+    appBorder = Color(0x1A0F172A),
+    appSurface = Color(0xD9FFFFFF),
+    codeBg = Color(0x0F0F172A),
+    accent = Color(0x140F172A),
+    heroGlow = Color(0x143B82F6),
+    heroGlowSecondary = Color(0x0D9333EA),
     accentGradientStart = Color(0xFF2563EB),
     accentGradientMiddle = Color(0xFF7C3AED),
     accentGradientEnd = Color(0xFF2563EB),
@@ -53,4 +67,74 @@ val LightFutionColors = FutionColors(
     isLight = true
 )
 
-// Other themes can be added similarly (Blue, Purple, Green)
+val futionBlueColors = FutionColors(
+    appBg = Color(0xFF0B1220),
+    appBgGlow = Color(0x1438BDF8),
+    appText = Color(0xFFE2E8F0),
+    appMuted = Color(0xB3E2E8F0),
+    panelBg = Color(0x8C1E293B),
+    panelBorder = Color(0x2E94A3B8),
+    sidebarBg = Color(0xD90F172A),
+    sidebarBorder = Color(0x3394A3B8),
+    sidebarActive = Color(0x2638BDF8),
+    appBorder = Color(0x3394A3B8),
+    appSurface = Color(0x8C1E293B),
+    codeBg = Color(0xCC1E293B),
+    accent = Color(0x3338BDF8),
+    heroGlow = Color(0x2638BDF8),
+    heroGlowSecondary = Color(0x1A0EA5E9),
+    accentGradientStart = Color(0xFF38BDF8),
+    accentGradientMiddle = Color(0xFF0EA5E9),
+    accentGradientEnd = Color(0xFF38BDF8),
+    ctaBg = Color(0xFF075985),
+    ctaText = Color(0xFFFFFFFF),
+    isLight = false
+)
+
+val futionPurpleColors = FutionColors(
+    appBg = Color(0xFF0F0A1A),
+    appBgGlow = Color(0x149333EA),
+    appText = Color(0xFFE9D5FF),
+    appMuted = Color(0xB3E9D5FF),
+    panelBg = Color(0x662E1065),
+    panelBorder = Color(0x33C4B5FD),
+    sidebarBg = Color(0xCC1F0A3D),
+    sidebarBorder = Color(0x40C4B5FD),
+    sidebarActive = Color(0x269333EA),
+    appBorder = Color(0x33C4B5FD),
+    appSurface = Color(0x662E1065),
+    codeBg = Color(0x992E1065),
+    accent = Color(0x339333EA),
+    heroGlow = Color(0x26A855F7),
+    heroGlowSecondary = Color(0x1AC026D3),
+    accentGradientStart = Color(0xFFA855F7),
+    accentGradientMiddle = Color(0xFFD946EF),
+    accentGradientEnd = Color(0xFFA855F7),
+    ctaBg = Color(0xFF581C87),
+    ctaText = Color(0xFFFFFFFF),
+    isLight = false
+)
+
+val futionGreenColors = FutionColors(
+    appBg = Color(0xFF0A1A0F),
+    appBgGlow = Color(0x1422C55E),
+    appText = Color(0xFFD1FAE5),
+    appMuted = Color(0xB3D1FAE5),
+    panelBg = Color(0x6614532D),
+    panelBorder = Color(0x334ADE80),
+    sidebarBg = Color(0xCC0F3D1F),
+    sidebarBorder = Color(0x404ADE80),
+    sidebarActive = Color(0x2622C55E),
+    appBorder = Color(0x334ADE80),
+    appSurface = Color(0x6614532D),
+    codeBg = Color(0x9914532D),
+    accent = Color(0x3322C55E),
+    heroGlow = Color(0x2622C55E),
+    heroGlowSecondary = Color(0x1A14B8A6),
+    accentGradientStart = Color(0xFF22C55E),
+    accentGradientMiddle = Color(0xFF14B8A6),
+    accentGradientEnd = Color(0xFF22C55E),
+    ctaBg = Color(0xFF14532D),
+    ctaText = Color(0xFFFFFFFF),
+    isLight = false
+)

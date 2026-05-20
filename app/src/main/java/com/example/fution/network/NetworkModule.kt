@@ -28,6 +28,7 @@ object NetworkModule {
         .addConverterFactory(MoshiConverterFactory.create(moshi))
         .build()
         
-    // Example Api Service Interface to be implemented later
-    // val apiService: FutionApiService = retrofit.create(FutionApiService::class.java)
+    val apiService: FutionApiService by lazy {
+        retrofit.create(FutionApiService::class.java)
+    }
 }

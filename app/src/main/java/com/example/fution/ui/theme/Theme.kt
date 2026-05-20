@@ -21,12 +21,32 @@ val LocalFutionColors = staticCompositionLocalOf<FutionColors> {
     error("No FutionColors provided")
 }
 
+enum class AppTheme {
+    DARK, LIGHT, BLUE, PURPLE, GREEN
+}
+
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+
+val LocalThemeController = compositionLocalOf { mutableStateOf(AppTheme.DARK) }
+
 @Composable
 fun FutionTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    appTheme: AppTheme = AppTheme.DARK,
     content: @Composable () -> Unit
 ) {
-    val futionColors = if (darkTheme) DarkFutionColors else LightFutionColors
+    val themeState = remember { mutableStateOf(appTheme) }
+    
+    val futionColors = when (themeState.value) {
+        AppTheme.LIGHT -> futionLightColors
+        AppTheme.BLUE -> futionBlueColors
+        AppTheme.PURPLE -> futionPurpleColors
+        AppTheme.GREEN -> futionGreenColors
+        else -> futionDarkColors
+    }
+    
+    val darkTheme = themeState.value != AppTheme.LIGHT
     
     // We can still pass some colors to Material Theme for fallback standard components
     val colorScheme = if (darkTheme) {
@@ -58,7 +78,10 @@ fun FutionTheme(
         }
     }
 
-    CompositionLocalProvider(LocalFutionColors provides futionColors) {
+    CompositionLocalProvider(
+        LocalFutionColors provides futionColors,
+        LocalThemeController provides themeState
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,
