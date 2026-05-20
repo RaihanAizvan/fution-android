@@ -10,4 +10,7 @@ interface FutionApiService {
 
     @GET("subjects/{slug}/topics")
     suspend fun getSubjectTopics(@Path("slug") slug: String): com.example.fution.network.models.SubjectWithTopics
+
+    @GET("topics/{slug}/content")
+    suspend fun getTopicContent(@Path("slug") slug: String): com.example.fution.network.models.TopicContentResponse
 }
