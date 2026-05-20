@@ -11,10 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.example.fution.ui.screens.HomeScreen
-import com.example.fution.ui.theme.FutionTheme
 
 import com.example.fution.ui.screens.subjects.SubjectsScreen
+import com.example.fution.ui.screens.splash.SplashScreen
+import com.example.fution.ui.theme.FutionTheme
 
 import androidx.compose.runtime.*
 import androidx.compose.material3.*
@@ -41,18 +41,21 @@ class MainActivity : ComponentActivity() {
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     NavHost(
                         navController = navController,
-                        startDestination = "home",
+                        startDestination = "splash",
                         modifier = Modifier.padding(innerPadding)
                     ) {
-                        composable("home") {
-                            HomeScreen(
-                                onNavigateToSubjects = { navController.navigate("subjects") },
-                                onOpenSettings = { showSettingsDialog = true }
+                        composable("splash") {
+                            SplashScreen(
+                                onNavigateToSubjects = {
+                                    navController.navigate("subjects") {
+                                        popUpTo("splash") { inclusive = true }
+                                    }
+                                }
                             )
                         }
                         composable("subjects") {
                             SubjectsScreen(
-                                onNavigateBack = { navController.popBackStack() },
+                                onNavigateBack = { /* No back action since home is removed, unless popping out of app */ navController.popBackStack() },
                                 onNavigateToSubject = { slug -> /* TODO */ },
                                 onOpenSettings = { showSettingsDialog = true }
                             )
