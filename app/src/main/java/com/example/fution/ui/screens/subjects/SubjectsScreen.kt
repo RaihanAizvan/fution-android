@@ -1,9 +1,6 @@
 package com.example.fution.ui.screens.subjects
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Image
@@ -24,18 +21,20 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fution.R
 import com.example.fution.ui.theme.FutionTheme
@@ -49,8 +48,7 @@ fun SubjectsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
-    val subjectCount = (uiState as? SubjectsUiState.Success)?.subjects?.size ?: 0
-    val isLoading = uiState is SubjectsUiState.Loading
+    var searchOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -61,19 +59,13 @@ fun SubjectsScreen(
         Spacer(modifier = Modifier.height(14.dp))
 
         SubjectsHeader(
+            searchActive = searchQuery.isNotBlank(),
+            onOpenSearch = { searchOpen = true },
+            onClearSearch = { viewModel.updateSearchQuery("") },
             onOpenSettings = onOpenSettings
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SubjectsCommandDock(
-            query = searchQuery,
-            subjectCount = subjectCount,
-            isLoading = isLoading,
-            onQueryChange = viewModel::updateSearchQuery
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         when (uiState) {
             is SubjectsUiState.Loading -> {
@@ -138,10 +130,21 @@ fun SubjectsScreen(
             }
         }
     }
+
+    if (searchOpen) {
+        SubjectsSearchDialog(
+            query = searchQuery,
+            onQueryChange = viewModel::updateSearchQuery,
+            onDismiss = { searchOpen = false }
+        )
+    }
 }
 
 @Composable
 private fun SubjectsHeader(
+    searchActive: Boolean,
+    onOpenSearch: () -> Unit,
+    onClearSearch: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     Row(
@@ -185,126 +188,41 @@ private fun SubjectsHeader(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(46.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(FutionTheme.colors.panelBg)
-                .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(14.dp))
-                .clickable { onOpenSettings() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Settings,
-                contentDescription = "Settings",
-                tint = FutionTheme.colors.appText,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-private fun SubjectsCommandDock(
-    query: String,
-    subjectCount: Int,
-    isLoading: Boolean,
-    onQueryChange: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(FutionTheme.colors.panelBg)
-            .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(22.dp))
-            .padding(12.dp)
-    ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            placeholder = {
-                Text(
-                    text = "Search subjects",
-                    color = FutionTheme.colors.appMuted
-                )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
-                    tint = FutionTheme.colors.appMuted
-                )
-            },
-            trailingIcon = {
-                AnimatedVisibility(
-                    visible = query.isNotBlank(),
-                    enter = fadeIn() + expandVertically()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Clear,
-                        contentDescription = "Clear search",
-                        tint = FutionTheme.colors.appMuted,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable { onQueryChange("") }
-                            .padding(6.dp)
-                    )
-                }
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp),
-            shape = RoundedCornerShape(16.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = FutionTheme.colors.accentGradientStart,
-                unfocusedBorderColor = FutionTheme.colors.appBorder,
-                focusedContainerColor = FutionTheme.colors.appBg,
-                unfocusedContainerColor = FutionTheme.colors.appBg,
-                focusedTextColor = FutionTheme.colors.appText,
-                unfocusedTextColor = FutionTheme.colors.appText,
-                cursorColor = FutionTheme.colors.appText
-            ),
-            singleLine = true
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SubjectDockMetric(
-                label = if (isLoading) "loading" else "paths",
-                value = if (isLoading) "..." else subjectCount.toString(),
-                modifier = Modifier.weight(1f)
-            )
-
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(FutionTheme.colors.appBg)
-                    .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
-                verticalAlignment = Alignment.CenterVertically
+            HeaderActionButton(
+                selected = searchActive,
+                onClick = onOpenSearch
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(FutionTheme.colors.ctaBg)
-                )
+                Box(contentAlignment = Alignment.TopEnd) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Search subjects",
+                        tint = FutionTheme.colors.appText,
+                        modifier = Modifier.size(20.dp)
+                    )
 
-                Spacer(modifier = Modifier.width(8.dp))
+                    if (searchActive) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(FutionTheme.colors.ctaBg)
+                                .clickable { onClearSearch() }
+                        )
+                    }
+                }
+            }
 
-                Text(
-                    text = if (query.isBlank()) "ready to browse" else "filtered view",
-                    color = FutionTheme.colors.appMuted,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            HeaderActionButton(
+                onClick = onOpenSettings
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Settings,
+                    contentDescription = "Settings",
+                    tint = FutionTheme.colors.appText,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -312,42 +230,127 @@ private fun SubjectsCommandDock(
 }
 
 @Composable
-private fun SubjectDockMetric(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier
+private fun HeaderActionButton(
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
 ) {
-    Row(
-        modifier = modifier
+    Box(
+        modifier = Modifier
+            .size(46.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        FutionTheme.colors.accentGradientStart.copy(alpha = 0.22f),
-                        FutionTheme.colors.appBg
-                    )
-                )
-            )
+            .background(if (selected) FutionTheme.colors.sidebarActive else FutionTheme.colors.panelBg)
             .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = value,
-            color = FutionTheme.colors.appText,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Black
-        )
+        content()
+    }
+}
 
-        Spacer(modifier = Modifier.width(8.dp))
+@Composable
+private fun SubjectsSearchDialog(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 440.dp),
+            color = FutionTheme.colors.panelBg,
+            shape = RoundedCornerShape(24.dp),
+            tonalElevation = 0.dp,
+            shadowElevation = 18.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Search subjects",
+                            color = FutionTheme.colors.appText,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold
+                        )
 
-        Text(
-            text = label,
-            color = FutionTheme.colors.appMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
+                        Text(
+                            text = "Filter only when you need it.",
+                            color = FutionTheme.colors.appMuted,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(FutionTheme.colors.appBg)
+                            .clickable { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Clear,
+                            contentDescription = "Close search",
+                            tint = FutionTheme.colors.appText,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    placeholder = {
+                        Text(
+                            text = "Subject name or slug",
+                            color = FutionTheme.colors.appMuted
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = FutionTheme.colors.appMuted
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotBlank()) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear search",
+                                tint = FutionTheme.colors.appMuted,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { onQueryChange("") }
+                                    .padding(6.dp)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = FutionTheme.colors.accentGradientStart,
+                        unfocusedBorderColor = FutionTheme.colors.appBorder,
+                        focusedContainerColor = FutionTheme.colors.appBg,
+                        unfocusedContainerColor = FutionTheme.colors.appBg,
+                        focusedTextColor = FutionTheme.colors.appText,
+                        unfocusedTextColor = FutionTheme.colors.appText,
+                        cursorColor = FutionTheme.colors.appText
+                    ),
+                    singleLine = true
+                )
+            }
+        }
     }
 }
 
