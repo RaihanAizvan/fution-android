@@ -40,6 +40,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fution.network.models.SubjectWithTopics
 import com.example.fution.network.models.Topic
+import com.example.fution.ui.components.FutionPullRefreshBox
 import com.example.fution.ui.theme.FutionTheme
 
 @Composable
@@ -62,43 +66,60 @@ fun TopicsScreen(
     viewModel: TopicsViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var manualRefreshing by remember { mutableStateOf(false) }
 
     LaunchedEffect(subjectSlug) {
         viewModel.loadTopics(subjectSlug)
     }
 
-    Column(
+    LaunchedEffect(uiState) {
+        if (manualRefreshing && uiState !is TopicsUiState.Loading) {
+            manualRefreshing = false
+        }
+    }
+
+    FutionPullRefreshBox(
+        isRefreshing = manualRefreshing,
+        onRefresh = {
+            manualRefreshing = true
+            viewModel.loadTopics(subjectSlug)
+        },
         modifier = Modifier
             .fillMaxSize()
             .background(FutionTheme.colors.appBg)
-            .padding(horizontal = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp)
+        ) {
+            Spacer(modifier = Modifier.height(10.dp))
 
-        TopicsTopBar(
-            onNavigateBack = onNavigateBack,
-            onOpenSettings = onOpenSettings
-        )
+            TopicsTopBar(
+                onNavigateBack = onNavigateBack,
+                onOpenSettings = onOpenSettings
+            )
 
-        Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-        when (val state = uiState) {
-            is TopicsUiState.Loading -> {
-                TopicsLoadingState()
-            }
+            when (val state = uiState) {
+                is TopicsUiState.Loading -> {
+                    TopicsLoadingState()
+                }
 
-            is TopicsUiState.Error -> {
-                TopicsStateCard(
-                    title = "Curriculum unavailable",
-                    message = state.message
-                )
-            }
+                is TopicsUiState.Error -> {
+                    TopicsStateCard(
+                        title = "Curriculum unavailable",
+                        message = state.message
+                    )
+                }
 
-            is TopicsUiState.Success -> {
-                TopicsList(
-                    subject = state.subject,
-                    onNavigateToContent = onNavigateToContent
-                )
+                is TopicsUiState.Success -> {
+                    TopicsList(
+                        subject = state.subject,
+                        onNavigateToContent = onNavigateToContent
+                    )
+                }
             }
         }
     }

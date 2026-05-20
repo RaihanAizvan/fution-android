@@ -37,6 +37,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.fution.R
+import com.example.fution.ui.components.FutionPullRefreshBox
 import com.example.fution.ui.theme.FutionTheme
 
 @Composable
@@ -49,54 +50,42 @@ fun SubjectsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
     var searchOpen by remember { mutableStateOf(false) }
+    var manualRefreshing by remember { mutableStateOf(false) }
 
-    Column(
+    LaunchedEffect(uiState) {
+        if (manualRefreshing && uiState !is SubjectsUiState.Loading) {
+            manualRefreshing = false
+        }
+    }
+
+    FutionPullRefreshBox(
+        isRefreshing = manualRefreshing,
+        onRefresh = {
+            manualRefreshing = true
+            viewModel.loadSubjects()
+        },
         modifier = Modifier
             .fillMaxSize()
             .background(FutionTheme.colors.appBg)
-            .padding(horizontal = 20.dp)
     ) {
-        Spacer(modifier = Modifier.height(14.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 20.dp)
+        ) {
+            Spacer(modifier = Modifier.height(14.dp))
 
-        SubjectsHeader(
-            searchActive = searchQuery.isNotBlank(),
-            onOpenSearch = { searchOpen = true },
-            onClearSearch = { viewModel.updateSearchQuery("") },
-            onOpenSettings = onOpenSettings
-        )
+            SubjectsHeader(
+                searchActive = searchQuery.isNotBlank(),
+                onOpenSearch = { searchOpen = true },
+                onClearSearch = { viewModel.updateSearchQuery("") },
+                onOpenSettings = onOpenSettings
+            )
 
-        Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-        when (uiState) {
-            is SubjectsUiState.Loading -> {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 280.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(bottom = 28.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(8) {
-                        ShimmerCard()
-                    }
-                }
-            }
-            is SubjectsUiState.Error -> {
-                val errorMsg = (uiState as SubjectsUiState.Error).message
-                SubjectsStateCard(
-                    title = "Failed to load subjects",
-                    message = errorMsg,
-                    isError = true
-                )
-            }
-            is SubjectsUiState.Success -> {
-                val subjects = (uiState as SubjectsUiState.Success).subjects
-                if (subjects.isEmpty()) {
-                    SubjectsStateCard(
-                        title = "No subjects found",
-                        message = "Try a shorter search or another learning path."
-                    )
-                } else {
+            when (uiState) {
+                is SubjectsUiState.Loading -> {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 280.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -104,26 +93,55 @@ fun SubjectsScreen(
                         contentPadding = PaddingValues(bottom = 28.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        item(
-                            span = { GridItemSpan(maxLineSpan) }
-                        ) {
-                            Text(
-                                text = "choose a path",
-                                color = FutionTheme.colors.appMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.4.sp,
-                                modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
-                            )
+                        items(8) {
+                            ShimmerCard()
                         }
+                    }
+                }
+                is SubjectsUiState.Error -> {
+                    val errorMsg = (uiState as SubjectsUiState.Error).message
+                    SubjectsStateCard(
+                        title = "Failed to load subjects",
+                        message = errorMsg,
+                        isError = true
+                    )
+                }
+                is SubjectsUiState.Success -> {
+                    val subjects = (uiState as SubjectsUiState.Success).subjects
+                    if (subjects.isEmpty()) {
+                        SubjectsStateCard(
+                            title = "No subjects found",
+                            message = "Try a shorter search or another learning path."
+                        )
+                    } else {
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 280.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            contentPadding = PaddingValues(bottom = 28.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            item(
+                                span = { GridItemSpan(maxLineSpan) }
+                            ) {
+                                Text(
+                                    text = "choose a path",
+                                    color = FutionTheme.colors.appMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.4.sp,
+                                    modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
+                                )
+                            }
 
-                        items(subjects) { subject ->
-                            SubjectListItem(
-                                slug = subject.slug,
-                                title = subject.title,
-                                description = subject.description ?: "No description yet",
-                                onClick = { onNavigateToSubject(subject.slug) }
-                            )
+                            items(subjects) { subject ->
+                                SubjectListItem(
+                                    slug = subject.slug,
+                                    title = subject.title,
+                                    description = subject.description ?: "No description yet",
+                                    onClick = { onNavigateToSubject(subject.slug) }
+                                )
+                            }
                         }
                     }
                 }
