@@ -15,6 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.fution.ui.screens.subjects.SubjectsScreen
 import com.example.fution.ui.screens.splash.SplashScreen
 import com.example.fution.ui.screens.topics.TopicsScreen
+import com.example.fution.ui.screens.content.TopicContentScreen
 import com.example.fution.ui.theme.FutionTheme
 
 import androidx.compose.runtime.*
@@ -69,8 +70,18 @@ class MainActivity : ComponentActivity() {
                             TopicsScreen(
                                 subjectSlug = slug,
                                 onNavigateBack = { navController.popBackStack() },
-                                onNavigateToContent = { topicSlug -> /* TODO Content Screen */ },
+                                onNavigateToContent = { topicSlug -> navController.navigate("content/$topicSlug") },
                                 onOpenSettings = { showSettingsDialog = true }
+                            )
+                        }
+                        composable(
+                            route = "content/{topicSlug}",
+                            arguments = listOf(androidx.navigation.navArgument("topicSlug") { type = androidx.navigation.NavType.StringType })
+                        ) { backStackEntry ->
+                            val slug = backStackEntry.arguments?.getString("topicSlug") ?: ""
+                            TopicContentScreen(
+                                topicSlug = slug,
+                                onNavigateBack = { navController.popBackStack() }
                             )
                         }
                     }
