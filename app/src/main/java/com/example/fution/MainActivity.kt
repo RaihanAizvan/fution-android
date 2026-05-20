@@ -4,97 +4,158 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.material3.CardDefaults.cardColors
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 
-import com.example.fution.ui.screens.subjects.SubjectsScreen
-import com.example.fution.ui.screens.splash.SplashScreen
-import com.example.fution.ui.screens.topics.TopicsScreen
 import com.example.fution.ui.screens.content.TopicContentScreen
-import com.example.fution.ui.theme.FutionTheme
-
-import androidx.compose.runtime.*
-import androidx.compose.material3.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import com.example.fution.ui.screens.splash.SplashScreen
+import com.example.fution.ui.screens.subjects.SubjectsScreen
+import com.example.fution.ui.screens.topics.TopicsScreen
 import com.example.fution.ui.theme.AppTheme
+import com.example.fution.ui.theme.FutionTheme
 import com.example.fution.ui.theme.LocalThemeController
 
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
+
         setContent {
+
             FutionTheme {
+
                 val navController = rememberNavController()
-                var showSettingsDialog by remember { mutableStateOf(false) }
                 val themeController = LocalThemeController.current
-                
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = "splash",
-                        modifier = Modifier.padding(innerPadding)
+
+                var showSettingsDialog by remember {
+                    mutableStateOf(false)
+                }
+
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = FutionTheme.colors.appBg
+                ) { innerPadding ->
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
                     ) {
-                        composable("splash") {
-                            SplashScreen(
-                                onNavigateToSubjects = {
-                                    navController.navigate("subjects") {
-                                        popUpTo("splash") { inclusive = true }
+
+                        NavHost(
+                            navController = navController,
+                            startDestination = "splash"
+                        ) {
+
+                            composable("splash") {
+
+                                SplashScreen(
+                                    onNavigateToSubjects = {
+                                        navController.navigate("subjects") {
+                                            popUpTo("splash") {
+                                                inclusive = true
+                                            }
+                                        }
                                     }
+                                )
+                            }
+
+                            composable("subjects") {
+
+                                SubjectsScreen(
+                                    onNavigateBack = {
+                                        navController.popBackStack()
+                                    },
+                                    onNavigateToSubject = { slug ->
+                                        navController.navigate("topics/$slug")
+                                    },
+                                    onOpenSettings = {
+                                        showSettingsDialog = true
+                                    }
+                                )
+                            }
+
+                            composable(
+                                route = "topics/{subjectSlug}",
+                                arguments = listOf(
+                                    androidx.navigation.navArgument("subjectSlug") {
+                                        type = NavType.StringType
+                                    }
+                                )
+                            ) { backStackEntry ->
+
+                                val slug =
+                                    backStackEntry.arguments?.getString("subjectSlug") ?: ""
+
+                                TopicsScreen(
+                                    subjectSlug = slug,
+                                    onNavigateBack = {
+                                        navController.popBackStack()
+                                    },
+                                    onNavigateToContent = { topicSlug ->
+                                        navController.navigate("content/$topicSlug")
+                                    },
+                                    onOpenSettings = {
+                                        showSettingsDialog = true
+                                    }
+                                )
+                            }
+
+                            composable(
+                                route = "content/{topicSlug}",
+                                arguments = listOf(
+                                    androidx.navigation.navArgument("topicSlug") {
+                                        type = NavType.StringType
+                                    }
+                                )
+                            ) { backStackEntry ->
+
+                                val slug =
+                                    backStackEntry.arguments?.getString("topicSlug") ?: ""
+
+                                TopicContentScreen(
+                                    topicSlug = slug,
+                                    onNavigateBack = {
+                                        navController.popBackStack()
+                                    }
+                                )
+                            }
+                        }
+
+                        if (showSettingsDialog) {
+
+                            ThemeSelectorDialog(
+                                currentTheme = themeController.value,
+                                onThemeSelected = {
+                                    themeController.value = it
+                                    showSettingsDialog = false
+                                },
+                                onDismiss = {
+                                    showSettingsDialog = false
                                 }
                             )
                         }
-                        composable("subjects") {
-                            SubjectsScreen(
-                                onNavigateBack = { navController.popBackStack() },
-                                onNavigateToSubject = { slug -> navController.navigate("topics/$slug") },
-                                onOpenSettings = { showSettingsDialog = true }
-                            )
-                        }
-                        composable(
-                            route = "topics/{subjectSlug}",
-                            arguments = listOf(androidx.navigation.navArgument("subjectSlug") { type = androidx.navigation.NavType.StringType })
-                        ) { backStackEntry ->
-                            val slug = backStackEntry.arguments?.getString("subjectSlug") ?: ""
-                            TopicsScreen(
-                                subjectSlug = slug,
-                                onNavigateBack = { navController.popBackStack() },
-                                onNavigateToContent = { topicSlug -> navController.navigate("content/$topicSlug") },
-                                onOpenSettings = { showSettingsDialog = true }
-                            )
-                        }
-                        composable(
-                            route = "content/{topicSlug}",
-                            arguments = listOf(androidx.navigation.navArgument("topicSlug") { type = androidx.navigation.NavType.StringType })
-                        ) { backStackEntry ->
-                            val slug = backStackEntry.arguments?.getString("topicSlug") ?: ""
-                            TopicContentScreen(
-                                topicSlug = slug,
-                                onNavigateBack = { navController.popBackStack() }
-                            )
-                        }
-                    }
-
-                    if (showSettingsDialog) {
-                        ThemeSelectorDialog(
-                            currentTheme = themeController.value,
-                            onThemeSelected = { 
-                                themeController.value = it
-                                showSettingsDialog = false
-                            },
-                            onDismiss = { showSettingsDialog = false }
-                        )
                     }
                 }
             }
@@ -108,55 +169,201 @@ fun ThemeSelectorDialog(
     onThemeSelected: (AppTheme) -> Unit,
     onDismiss: () -> Unit
 ) {
+
+    val dialogBg = Color(0xFF111827)
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Choose Theme", color = FutionTheme.colors.appText, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+
+        containerColor = dialogBg,
+
+        tonalElevation = 0.dp,
+
+        shape = RoundedCornerShape(28.dp),
+
+        title = {
+
+            Column {
+
+                Text(
+                    text = "Appearance",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.headlineSmall
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Text(
+                    text = "Choose your battlefield colors.",
+                    color = Color(0xFF9CA3AF),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        },
+
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+
                 AppTheme.values().forEach { theme ->
-                    val (bgColor, textColor, accentColor) = when(theme) {
-                        AppTheme.DARK -> Triple(androidx.compose.ui.graphics.Color(0xFF1E1E1E), androidx.compose.ui.graphics.Color(0xFFF2F2F2), androidx.compose.ui.graphics.Color(0xFF424AC1))
-                        AppTheme.LIGHT -> Triple(androidx.compose.ui.graphics.Color(0xFFF5F6F8), androidx.compose.ui.graphics.Color(0xFF0F172A), androidx.compose.ui.graphics.Color(0xFF2563EB))
-                        AppTheme.BLUE -> Triple(androidx.compose.ui.graphics.Color(0xFF0B1220), androidx.compose.ui.graphics.Color(0xFFE2E8F0), androidx.compose.ui.graphics.Color(0xFF38BDF8))
-                        AppTheme.PURPLE -> Triple(androidx.compose.ui.graphics.Color(0xFF0F0A1A), androidx.compose.ui.graphics.Color(0xFFE9D5FF), androidx.compose.ui.graphics.Color(0xFFA855F7))
-                        AppTheme.GREEN -> Triple(androidx.compose.ui.graphics.Color(0xFF0A1A0F), androidx.compose.ui.graphics.Color(0xFFD1FAE5), androidx.compose.ui.graphics.Color(0xFF22C55E))
+
+                    val themeColors = when (theme) {
+
+                        AppTheme.DARK -> Triple(
+                            Color(0xFF0F172A),
+                            Color(0xFF818CF8),
+                            Color(0xFF1E293B)
+                        )
+
+                        AppTheme.LIGHT -> Triple(
+                            Color(0xFFF8FAFC),
+                            Color(0xFF2563EB),
+                            Color(0xFFE2E8F0)
+                        )
+
+                        AppTheme.BLUE -> Triple(
+                            Color(0xFF0B1220),
+                            Color(0xFF38BDF8),
+                            Color(0xFF172554)
+                        )
+
+                        AppTheme.PURPLE -> Triple(
+                            Color(0xFF140C1C),
+                            Color(0xFFC084FC),
+                            Color(0xFF3B0764)
+                        )
+
+                        AppTheme.GREEN -> Triple(
+                            Color(0xFF07130D),
+                            Color(0xFF4ADE80),
+                            Color(0xFF052E16)
+                        )
                     }
-                    
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+
+                    val borderColor by animateColorAsState(
+                        targetValue = if (currentTheme == theme)
+                            themeColors.second
+                        else
+                            Color.Transparent,
+                        label = ""
+                    )
+
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                            .background(bgColor)
+                            .clickable {
+                                onThemeSelected(theme)
+                            }
                             .border(
-                                width = if (currentTheme == theme) 2.dp else 1.dp,
-                                color = if (currentTheme == theme) accentColor else androidx.compose.ui.graphics.Color.Transparent,
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-                            )
-                            .clickable { onThemeSelected(theme) }
-                            .padding(16.dp)
+                                width = 2.dp,
+                                color = borderColor,
+                                shape = RoundedCornerShape(22.dp)
+                            ),
+
+                        shape = RoundedCornerShape(22.dp),
+
+                        colors = cardColors(
+                            containerColor = themeColors.first
+                        )
                     ) {
-                        Box(
+
+                        Row(
                             modifier = Modifier
-                                .size(16.dp)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                .background(accentColor)
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Text(
-                            text = theme.name,
-                            color = textColor,
-                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-                        )
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = 18.dp,
+                                    vertical = 16.dp
+                                ),
+
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(
+                                                themeColors.second,
+                                                themeColors.third
+                                            )
+                                        )
+                                    )
+                            )
+
+                            Spacer(modifier = Modifier.width(18.dp))
+
+                            Column(
+                                modifier = Modifier.weight(1f)
+                            ) {
+
+                                Text(
+                                    text = theme.name.lowercase()
+                                        .replaceFirstChar { it.uppercase() },
+
+                                    color = if (theme == AppTheme.LIGHT)
+                                        Color.Black
+                                    else
+                                        Color.White,
+
+                                    fontWeight = FontWeight.Bold,
+
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+
+                                Spacer(modifier = Modifier.height(4.dp))
+
+                                Text(
+                                    text = "Minimal. Clean. Sharp.",
+                                    color = if (theme == AppTheme.LIGHT)
+                                        Color.DarkGray
+                                    else
+                                        Color(0xFFB6BDC9),
+
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+
+                            if (currentTheme == theme) {
+
+                                Surface(
+                                    color = themeColors.second,
+                                    shape = CircleShape
+                                ) {
+
+                                    Text(
+                                        text = "✓",
+                                        modifier = Modifier.padding(
+                                            horizontal = 10.dp,
+                                            vertical = 5.dp
+                                        ),
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         },
+
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = FutionTheme.colors.ctaBg)
+
+            TextButton(
+                onClick = onDismiss
+            ) {
+
+                Text(
+                    text = "Close",
+                    color = Color.White,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
-        },
-        containerColor = FutionTheme.colors.panelBg,
+        }
     )
 }
