@@ -67,6 +67,9 @@ import com.example.fution.ui.theme.AppTheme
 import com.example.fution.ui.theme.FutionTheme
 import com.example.fution.ui.theme.LocalThemeController
 
+private const val THEME_PREFS_NAME = "fution_theme_prefs"
+private const val THEME_PREF_KEY = "selected_theme"
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,8 +77,15 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
+        val themePreferences = getSharedPreferences(THEME_PREFS_NAME, MODE_PRIVATE)
+        val initialTheme = themePreferences.getString(THEME_PREF_KEY, null)
+            ?.let { storedTheme ->
+                runCatching { AppTheme.valueOf(storedTheme) }.getOrNull()
+            }
+            ?: AppTheme.BLUE
+
         setContent {
-            FutionTheme {
+            FutionTheme(appTheme = initialTheme) {
                 val navController = rememberNavController()
                 val themeController = LocalThemeController.current
                 var showSettingsDialog by remember { mutableStateOf(false) }
@@ -207,6 +217,9 @@ class MainActivity : ComponentActivity() {
                                 currentTheme = themeController.value,
                                 onThemeSelected = {
                                     themeController.value = it
+                                    themePreferences.edit()
+                                        .putString(THEME_PREF_KEY, it.name)
+                                        .apply()
                                 },
                                 onDismiss = {
                                     showSettingsDialog = false

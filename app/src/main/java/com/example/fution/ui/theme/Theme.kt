@@ -1,12 +1,8 @@
 package com.example.fution.ui.theme
 
 import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,7 +12,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
@@ -28,11 +23,11 @@ enum class AppTheme {
     DARK, LIGHT, BLUE, PURPLE, GREEN
 }
 
-val LocalThemeController = compositionLocalOf { mutableStateOf(AppTheme.DARK) }
+val LocalThemeController = compositionLocalOf { mutableStateOf(AppTheme.BLUE) }
 
 @Composable
 fun FutionTheme(
-    appTheme: AppTheme = AppTheme.DARK,
+    appTheme: AppTheme = AppTheme.BLUE,
     content: @Composable () -> Unit
 ) {
     val themeState = remember { mutableStateOf(appTheme) }
@@ -55,7 +50,11 @@ fun FutionTheme(
             primary = futionColors.ctaBg,
             onPrimary = futionColors.ctaText,
             onBackground = futionColors.appText,
-            onSurface = futionColors.appText
+            onSurface = futionColors.appText,
+            surfaceVariant = futionColors.appSurface,
+            onSurfaceVariant = futionColors.appMuted,
+            outline = futionColors.appBorder,
+            outlineVariant = futionColors.panelBorder
         )
     } else {
         lightColorScheme(
@@ -64,7 +63,11 @@ fun FutionTheme(
             primary = futionColors.ctaBg,
             onPrimary = futionColors.ctaText,
             onBackground = futionColors.appText,
-            onSurface = futionColors.appText
+            onSurface = futionColors.appText,
+            surfaceVariant = futionColors.appSurface,
+            onSurfaceVariant = futionColors.appMuted,
+            outline = futionColors.appBorder,
+            outlineVariant = futionColors.panelBorder
         )
     }
 
