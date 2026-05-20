@@ -4,11 +4,18 @@ import androidx.compose.ui.graphics.Color
 
 data class FutionColors(
     val appBg: Color,
+    val appBgGlow: Color,
     val appText: Color,
     val appMuted: Color,
     val panelBg: Color,
+    val panelBorder: Color,
+    val sidebarBg: Color,
+    val sidebarBorder: Color,
     val sidebarActive: Color,
     val appBorder: Color,
+    val appSurface: Color,
+    val codeBg: Color,
+    val accent: Color,
     val heroGlow: Color,
     val heroGlowSecondary: Color,
     val accentGradientStart: Color,
