@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.CircularProgressIndicator
@@ -55,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.fution.network.models.SubjectWithTopics
+import com.example.fution.network.models.Topic
+import com.example.fution.ui.components.FutionPullRefreshBox
 import com.example.fution.ui.theme.FutionColors
 import com.example.fution.ui.theme.FutionTheme
 
@@ -71,20 +75,35 @@ private data class ContentScrollRequest(
 
 @Composable
 fun TopicContentScreen(
+    subjectSlug: String,
     topicSlug: String,
     onNavigateBack: () -> Unit,
+    onNavigateToTopic: (String) -> Unit,
     viewModel: TopicContentViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val subjectTopics by viewModel.subjectTopics.collectAsState()
     val futionColors = FutionTheme.colors
+
+    LaunchedEffect(subjectSlug) {
+        viewModel.loadSubjectTopics(subjectSlug)
+    }
 
     LaunchedEffect(topicSlug) {
         viewModel.loadContent(topicSlug)
     }
 
-    var sidebarOpen by rememberSaveable { mutableStateOf(false) }
+    var tocOpen by rememberSaveable { mutableStateOf(false) }
+    var topicsOpen by rememberSaveable { mutableStateOf(false) }
     var selectedSectionId by rememberSaveable { mutableStateOf<String?>(null) }
     var scrollRequest by remember { mutableStateOf<ContentScrollRequest?>(null) }
+    var manualRefreshing by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState) {
+        if (manualRefreshing && uiState !is TopicContentUiState.Loading) {
+            manualRefreshing = false
+        }
+    }
 
     val title = if (uiState is TopicContentUiState.Success) {
         (uiState as TopicContentUiState.Success).content.topic.title
@@ -97,53 +116,78 @@ fun TopicContentScreen(
         state?.content?.html?.let(::extractContentSections).orEmpty()
     }
 
-    Column(
+    FutionPullRefreshBox(
+        isRefreshing = manualRefreshing,
+        onRefresh = {
+            manualRefreshing = true
+            viewModel.loadContent(topicSlug)
+            viewModel.loadSubjectTopics(subjectSlug)
+        },
         modifier = Modifier
             .fillMaxSize()
             .background(futionColors.appBg)
-            .padding(top = 10.dp, bottom = 10.dp)
     ) {
-        TopicContentTopBar(
-            title = title,
-            hasSections = sections.isNotEmpty(),
-            sidebarOpen = sidebarOpen,
-            onToggleSidebar = { sidebarOpen = !sidebarOpen },
-            onNavigateBack = onNavigateBack
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 10.dp, bottom = 10.dp)
+        ) {
+            TopicContentTopBar(
+                title = title,
+                hasTopics = !subjectTopics?.topics.isNullOrEmpty(),
+                hasSections = sections.isNotEmpty(),
+                topicsOpen = topicsOpen,
+                tocOpen = tocOpen,
+                onToggleTopics = {
+                    topicsOpen = !topicsOpen
+                    if (topicsOpen) tocOpen = false
+                },
+                onToggleToc = {
+                    tocOpen = !tocOpen
+                    if (tocOpen) topicsOpen = false
+                },
+                onNavigateBack = onNavigateBack
+            )
 
-        Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-        when (val state = uiState) {
-            is TopicContentUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = futionColors.ctaBg)
-                }
-            }
-
-            is TopicContentUiState.Error -> {
-                TopicContentStateCard(
-                    title = "Unable to open this lesson",
-                    message = state.message
-                )
-            }
-
-            is TopicContentUiState.Success -> {
-                TopicContentReader(
-                    htmlContent = state.content.html,
-                    colors = futionColors,
-                    sections = sections,
-                    sidebarOpen = sidebarOpen,
-                    selectedSectionId = selectedSectionId,
-                    scrollRequest = scrollRequest,
-                    onSidebarOpenChange = { sidebarOpen = it },
-                    onSectionSelected = { section ->
-                        selectedSectionId = section.id
-                        scrollRequest = ContentScrollRequest(section.id)
+            when (val state = uiState) {
+                is TopicContentUiState.Loading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = futionColors.ctaBg)
                     }
-                )
+                }
+
+                is TopicContentUiState.Error -> {
+                    TopicContentStateCard(
+                        title = "Unable to open this lesson",
+                        message = state.message
+                    )
+                }
+
+                is TopicContentUiState.Success -> {
+                    TopicContentReader(
+                        htmlContent = state.content.html,
+                        colors = futionColors,
+                        sections = sections,
+                        subject = subjectTopics,
+                        currentTopicSlug = topicSlug,
+                        topicsOpen = topicsOpen,
+                        tocOpen = tocOpen,
+                        selectedSectionId = selectedSectionId,
+                        scrollRequest = scrollRequest,
+                        onTopicsOpenChange = { topicsOpen = it },
+                        onTocOpenChange = { tocOpen = it },
+                        onTopicSelected = onNavigateToTopic,
+                        onSectionSelected = { section ->
+                            selectedSectionId = section.id
+                            scrollRequest = ContentScrollRequest(section.id)
+                        }
+                    )
+                }
             }
         }
     }
@@ -152,9 +196,12 @@ fun TopicContentScreen(
 @Composable
 private fun TopicContentTopBar(
     title: String,
+    hasTopics: Boolean,
     hasSections: Boolean,
-    sidebarOpen: Boolean,
-    onToggleSidebar: () -> Unit,
+    topicsOpen: Boolean,
+    tocOpen: Boolean,
+    onToggleTopics: () -> Unit,
+    onToggleToc: () -> Unit,
     onNavigateBack: () -> Unit
 ) {
     val colors = FutionTheme.colors
@@ -196,18 +243,29 @@ private fun TopicContentTopBar(
             )
         }
 
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (sidebarOpen) colors.sidebarActive else colors.panelBg)
-                .border(1.dp, colors.appBorder, RoundedCornerShape(14.dp))
-                .clickable(enabled = hasSections) { onToggleSidebar() },
-            contentAlignment = Alignment.Center
+        ReaderTopAction(
+            selected = topicsOpen,
+            enabled = hasTopics,
+            onClick = onToggleTopics
         ) {
             Icon(
-                imageVector = if (sidebarOpen) Icons.Default.Close else Icons.Default.Menu,
-                contentDescription = if (sidebarOpen) "Close sections" else "Open sections",
+                imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                contentDescription = "Open topics",
+                tint = if (hasTopics) colors.appText else colors.appMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        ReaderTopAction(
+            selected = tocOpen,
+            enabled = hasSections,
+            onClick = onToggleToc
+        ) {
+            Icon(
+                imageVector = if (tocOpen) Icons.Default.Close else Icons.Default.Menu,
+                contentDescription = if (tocOpen) "Close sections" else "Open sections",
                 tint = if (hasSections) colors.appText else colors.appMuted,
                 modifier = Modifier.size(20.dp)
             )
@@ -216,14 +274,41 @@ private fun TopicContentTopBar(
 }
 
 @Composable
+private fun ReaderTopAction(
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val colors = FutionTheme.colors
+
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colors.sidebarActive else colors.panelBg)
+            .border(1.dp, colors.appBorder, RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled) { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun TopicContentReader(
     htmlContent: String,
     colors: FutionColors,
     sections: List<TopicContentSection>,
-    sidebarOpen: Boolean,
+    subject: SubjectWithTopics?,
+    currentTopicSlug: String,
+    topicsOpen: Boolean,
+    tocOpen: Boolean,
     selectedSectionId: String?,
     scrollRequest: ContentScrollRequest?,
-    onSidebarOpenChange: (Boolean) -> Unit,
+    onTopicsOpenChange: (Boolean) -> Unit,
+    onTocOpenChange: (Boolean) -> Unit,
+    onTopicSelected: (String) -> Unit,
     onSectionSelected: (TopicContentSection) -> Unit
 ) {
     BoxWithConstraints(
@@ -231,16 +316,16 @@ private fun TopicContentReader(
             .fillMaxSize()
             .padding(horizontal = 14.dp)
     ) {
-        val wideLayout = maxWidth >= 760.dp
+        val wideLayout = maxWidth >= 860.dp
+        val hasTopics = !subject?.topics.isNullOrEmpty()
+        val hasSections = sections.isNotEmpty()
 
-        LaunchedEffect(wideLayout, sections.isNotEmpty()) {
-            if (wideLayout && sections.isNotEmpty()) {
-                onSidebarOpenChange(true)
+        BackHandler(enabled = topicsOpen || tocOpen) {
+            if (tocOpen) {
+                onTocOpenChange(false)
+            } else {
+                onTopicsOpenChange(false)
             }
-        }
-
-        BackHandler(enabled = sidebarOpen && !wideLayout) {
-            onSidebarOpenChange(false)
         }
 
         if (wideLayout) {
@@ -249,17 +334,17 @@ private fun TopicContentReader(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 AnimatedVisibility(
-                    visible = sidebarOpen && sections.isNotEmpty(),
+                    visible = topicsOpen && hasTopics,
                     enter = slideInHorizontally(initialOffsetX = { -it }),
                     exit = slideOutHorizontally(targetOffsetX = { -it })
                 ) {
-                    TopicContentSidebar(
-                        sections = sections,
-                        selectedSectionId = selectedSectionId,
-                        onSectionSelected = onSectionSelected,
-                        onClose = { onSidebarOpenChange(false) },
+                    TopicLessonSidebar(
+                        subject = subject,
+                        currentTopicSlug = currentTopicSlug,
+                        onTopicSelected = onTopicSelected,
+                        onClose = { onTopicsOpenChange(false) },
                         modifier = Modifier
-                            .width(244.dp)
+                            .width(256.dp)
                             .fillMaxHeight()
                     )
                 }
@@ -270,6 +355,22 @@ private fun TopicContentReader(
                     scrollRequest = scrollRequest,
                     modifier = Modifier.weight(1f)
                 )
+
+                AnimatedVisibility(
+                    visible = tocOpen && hasSections,
+                    enter = slideInHorizontally(initialOffsetX = { it }),
+                    exit = slideOutHorizontally(targetOffsetX = { it })
+                ) {
+                    TopicSectionSidebar(
+                        sections = sections,
+                        selectedSectionId = selectedSectionId,
+                        onSectionSelected = onSectionSelected,
+                        onClose = { onTocOpenChange(false) },
+                        modifier = Modifier
+                            .width(256.dp)
+                            .fillMaxHeight()
+                    )
+                }
             }
         } else {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -280,28 +381,51 @@ private fun TopicContentReader(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                if (sidebarOpen && sections.isNotEmpty()) {
+                if ((topicsOpen && hasTopics) || (tocOpen && hasSections)) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(Color.Black.copy(alpha = 0.34f))
-                            .clickable { onSidebarOpenChange(false) }
+                            .clickable {
+                                onTopicsOpenChange(false)
+                                onTocOpenChange(false)
+                            }
                     )
                 }
 
                 AnimatedVisibility(
-                    visible = sidebarOpen && sections.isNotEmpty(),
+                    visible = topicsOpen && hasTopics,
                     enter = slideInHorizontally(initialOffsetX = { -it }),
                     exit = slideOutHorizontally(targetOffsetX = { -it })
                 ) {
-                    TopicContentSidebar(
+                    TopicLessonSidebar(
+                        subject = subject,
+                        currentTopicSlug = currentTopicSlug,
+                        onTopicSelected = {
+                            onTopicSelected(it)
+                            onTopicsOpenChange(false)
+                        },
+                        onClose = { onTopicsOpenChange(false) },
+                        modifier = Modifier
+                            .width(292.dp)
+                            .fillMaxHeight()
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = tocOpen && hasSections,
+                    enter = slideInHorizontally(initialOffsetX = { it }),
+                    exit = slideOutHorizontally(targetOffsetX = { it }),
+                    modifier = Modifier.align(Alignment.TopEnd)
+                ) {
+                    TopicSectionSidebar(
                         sections = sections,
                         selectedSectionId = selectedSectionId,
                         onSectionSelected = {
                             onSectionSelected(it)
-                            onSidebarOpenChange(false)
+                            onTocOpenChange(false)
                         },
-                        onClose = { onSidebarOpenChange(false) },
+                        onClose = { onTocOpenChange(false) },
                         modifier = Modifier
                             .width(292.dp)
                             .fillMaxHeight()
@@ -334,7 +458,89 @@ private fun ReaderSurface(
 }
 
 @Composable
-private fun TopicContentSidebar(
+private fun TopicLessonSidebar(
+    subject: SubjectWithTopics?,
+    currentTopicSlug: String,
+    onTopicSelected: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = FutionTheme.colors
+    val topics = remember(subject) {
+        subject?.topics
+            ?.sortedWith(
+                compareBy<Topic>(
+                    { topic -> topic.level.levelSortOrder() },
+                    { topic -> topic.orderIndex }
+                )
+            )
+            .orEmpty()
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(colors.sidebarBg)
+            .border(1.dp, colors.sidebarBorder, RoundedCornerShape(22.dp))
+            .padding(14.dp)
+    ) {
+        SidebarHeader(
+            title = subject?.title ?: "Topics",
+            subtitle = "${topics.size} lessons",
+            onClose = onClose
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(topics, key = { it.id }) { topic ->
+                val selected = topic.slug == currentTopicSlug
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) colors.sidebarActive else Color.Transparent)
+                        .clickable { onTopicSelected(topic.slug) }
+                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (selected) 9.dp else 6.dp)
+                            .clip(CircleShape)
+                            .background(if (selected) colors.ctaBg else colors.appMuted)
+                    )
+
+                    Spacer(modifier = Modifier.width(10.dp))
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = topic.title,
+                            color = if (selected) colors.appText else colors.appMuted,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        Text(
+                            text = topic.level,
+                            color = colors.appMuted,
+                            fontSize = 11.sp,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TopicSectionSidebar(
     sections: List<TopicContentSection>,
     selectedSectionId: String?,
     onSectionSelected: (TopicContentSection) -> Unit,
@@ -350,41 +556,11 @@ private fun TopicContentSidebar(
             .border(1.dp, colors.sidebarBorder, RoundedCornerShape(22.dp))
             .padding(14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Sections",
-                    color = colors.appText,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Text(
-                    text = "${sections.size} anchors",
-                    color = colors.appMuted,
-                    fontSize = 12.sp
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(colors.appBg)
-                    .clickable { onClose() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "Close sections",
-                    tint = colors.appText,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
-        }
+        SidebarHeader(
+            title = "Sections",
+            subtitle = "${sections.size} anchors",
+            onClose = onClose
+        )
 
         Spacer(modifier = Modifier.height(14.dp))
 
@@ -427,6 +603,53 @@ private fun TopicContentSidebar(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SidebarHeader(
+    title: String,
+    subtitle: String,
+    onClose: () -> Unit
+) {
+    val colors = FutionTheme.colors
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.appText,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Text(
+                text = subtitle,
+                color = colors.appMuted,
+                fontSize = 12.sp
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(colors.appBg)
+                .clickable { onClose() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close sidebar",
+                tint = colors.appText,
+                modifier = Modifier.size(17.dp)
+            )
         }
     }
 }
@@ -671,4 +894,13 @@ private fun extractContentSections(html: String): List<TopicContentSection> {
         }
         .take(24)
         .toList()
+}
+
+private fun String.levelSortOrder(): Int {
+    return when (lowercase()) {
+        "beginner" -> 0
+        "intermediate" -> 1
+        "advanced" -> 2
+        else -> 3
+    }
 }

@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity() {
                                         navController.popBackStack()
                                     },
                                     onNavigateToContent = { topicSlug ->
-                                        navController.navigate("content/$topicSlug")
+                                        navController.navigate("content/$slug/$topicSlug")
                                     },
                                     onOpenSettings = {
                                         showSettingsDialog = true
@@ -195,19 +195,31 @@ class MainActivity : ComponentActivity() {
                             }
 
                             composable(
-                                route = "content/{topicSlug}",
+                                route = "content/{subjectSlug}/{topicSlug}",
                                 arguments = listOf(
+                                    androidx.navigation.navArgument("subjectSlug") {
+                                        type = NavType.StringType
+                                    },
                                     androidx.navigation.navArgument("topicSlug") {
                                         type = NavType.StringType
                                     }
                                 )
                             ) { backStackEntry ->
-                                val slug = backStackEntry.arguments?.getString("topicSlug") ?: ""
+                                val subjectSlug =
+                                    backStackEntry.arguments?.getString("subjectSlug") ?: ""
+                                val topicSlug =
+                                    backStackEntry.arguments?.getString("topicSlug") ?: ""
 
                                 TopicContentScreen(
-                                    topicSlug = slug,
+                                    subjectSlug = subjectSlug,
+                                    topicSlug = topicSlug,
                                     onNavigateBack = {
                                         navController.popBackStack()
+                                    },
+                                    onNavigateToTopic = { nextTopicSlug ->
+                                        navController.navigate("content/$subjectSlug/$nextTopicSlug") {
+                                            launchSingleTop = true
+                                        }
                                     }
                                 )
                             }
