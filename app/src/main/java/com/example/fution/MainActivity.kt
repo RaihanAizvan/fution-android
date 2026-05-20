@@ -6,7 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -69,6 +69,7 @@ import com.example.fution.ui.theme.LocalThemeController
 
 private const val THEME_PREFS_NAME = "fution_theme_prefs"
 private const val THEME_PREF_KEY = "selected_theme"
+private val FutionNavigationEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 class MainActivity : ComponentActivity() {
 
@@ -106,40 +107,40 @@ class MainActivity : ComponentActivity() {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Left,
                                     animationSpec = tween(
-                                        durationMillis = 280,
-                                        easing = FastOutSlowInEasing
+                                        durationMillis = 240,
+                                        easing = FutionNavigationEasing
                                     ),
-                                    initialOffset = { it / 5 }
+                                    initialOffset = { it / 4 }
                                 )
                             },
                             exitTransition = {
                                 slideOutOfContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Left,
                                     animationSpec = tween(
-                                        durationMillis = 280,
-                                        easing = FastOutSlowInEasing
+                                        durationMillis = 240,
+                                        easing = FutionNavigationEasing
                                     ),
-                                    targetOffset = { -it / 6 }
+                                    targetOffset = { -it / 5 }
                                 )
                             },
                             popEnterTransition = {
                                 slideIntoContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Right,
                                     animationSpec = tween(
-                                        durationMillis = 260,
-                                        easing = FastOutSlowInEasing
+                                        durationMillis = 240,
+                                        easing = FutionNavigationEasing
                                     ),
-                                    initialOffset = { -it / 6 }
+                                    initialOffset = { -it / 5 }
                                 )
                             },
                             popExitTransition = {
                                 slideOutOfContainer(
                                     towards = AnimatedContentTransitionScope.SlideDirection.Right,
                                     animationSpec = tween(
-                                        durationMillis = 260,
-                                        easing = FastOutSlowInEasing
+                                        durationMillis = 240,
+                                        easing = FutionNavigationEasing
                                     ),
-                                    targetOffset = { it / 5 }
+                                    targetOffset = { it / 4 }
                                 )
                             }
                         ) {
