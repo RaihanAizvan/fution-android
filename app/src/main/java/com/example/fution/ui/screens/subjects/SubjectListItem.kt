@@ -4,12 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,104 +31,176 @@ fun SubjectListItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+
     val icon = when {
-        slug.contains("database", ignoreCase = true) || slug.contains("sql", ignoreCase = true) -> Icons.Default.Storage
-        slug.contains("html", ignoreCase = true) || slug.contains("css", ignoreCase = true) -> Icons.Default.Language
+        slug.contains("database", ignoreCase = true) ||
+                slug.contains("sql", ignoreCase = true) -> Icons.Default.Storage
+
+        slug.contains("html", ignoreCase = true) ||
+                slug.contains("css", ignoreCase = true) -> Icons.Default.Language
+
         else -> Icons.Default.Code
     }
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(FutionTheme.colors.panelBg)
-            .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(20.dp)
+            .border(
+                width = 1.dp,
+                color = FutionTheme.colors.appBorder,
+                shape = RoundedCornerShape(28.dp)
+            )
+            .clickable {
+                onClick()
+            }
+            .padding(22.dp)
     ) {
-        Column {
-            Row(
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxWidth()
+
+        // TOP SECTION
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
+            // BIG ICON CONTAINER
+
+            Box(
+                modifier = Modifier
+                    .size(62.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(FutionTheme.colors.appBg)
+                    .border(
+                        1.dp,
+                        FutionTheme.colors.appBorder,
+                        RoundedCornerShape(20.dp)
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                // Icon Box
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(FutionTheme.colors.appBg)
-                        .border(1.dp, FutionTheme.colors.appBorder, RoundedCornerShape(12.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = FutionTheme.colors.appMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
 
-                Spacer(modifier = Modifier.width(16.dp))
-
-                // Content
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        color = FutionTheme.colors.appText,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 16.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = description,
-                        color = FutionTheme.colors.appMuted,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Arrow
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    imageVector = icon,
                     contentDescription = null,
-                    tint = FutionTheme.colors.appMuted,
-                    modifier = Modifier.size(16.dp)
+                    tint = FutionTheme.colors.appText,
+                    modifier = Modifier.size(28.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(FutionTheme.colors.appBorder)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.width(18.dp))
 
-            // Footer
+            Column(
+                modifier = Modifier.weight(1f)
+            ) {
+
+                // SMALL LABEL
+
+                Text(
+                    text = "LEARNING PATH",
+                    color = FutionTheme.colors.appMuted,
+                    fontSize = 10.sp,
+                    letterSpacing = 2.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // TITLE
+
+                Text(
+                    text = title,
+                    color = FutionTheme.colors.appText,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // DESCRIPTION CARD
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(FutionTheme.colors.appBg)
+                .padding(18.dp)
+        ) {
+
+            Text(
+                text = description,
+                color = FutionTheme.colors.appMuted,
+                fontSize = 14.sp,
+                lineHeight = 24.sp,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        // FOOTER
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .background(FutionTheme.colors.appText)
+                )
+
+                Spacer(modifier = Modifier.width(8.dp))
+
                 Text(
-                    text = "SUBJECT",
+                    text = slug.uppercase(),
                     color = FutionTheme.colors.appMuted,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.5.sp
+                    letterSpacing = 1.sp,
+                    maxLines = 1
                 )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
                 Text(
-                    text = "View",
-                    color = FutionTheme.colors.appMuted,
-                    fontSize = 12.sp
+                    text = "Explore",
+                    color = FutionTheme.colors.appText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
+
+                Spacer(modifier = Modifier.width(6.dp))
+
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(FutionTheme.colors.appBg),
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = null,
+                        tint = FutionTheme.colors.appText,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
         }
     }
